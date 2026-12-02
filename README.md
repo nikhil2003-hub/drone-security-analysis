@@ -4,7 +4,7 @@ An intelligent AI-powered security monitoring system that analyzes drone video f
 
 > [!IMPORTANT]
 > **Project Deliverables:**
-> - 📄 **[Detailed Project Report (PDF)](assets/Project%20Report1.pdf)**: Detailed report covering design decisions, model selections, database schemas, prompt engineering, and verified results.
+> - 📄 **[Detailed Project Report (PDF)](assets/Project%20Report.pdf)**: Detailed report covering design decisions, model selections, database schemas, prompt engineering, and verified results.
 > - 📂 **All diagrams and screenshots** are available under the [`assets/`](assets) directory.
 
 ---
@@ -390,7 +390,7 @@ Drone-Security-Analyst-Agent-master/
 |-- results.json                    # Sample exported pipeline output
 |
 |-- assets/
-|   |-- Project Report1.pdf         # Detailed project report
+|   |-- Project Report.pdf          # Detailed project report
 |   |-- diagrams/                   # Architecture and pipeline flowcharts
 |   `-- application_screenshots/    # Streamlit dashboard screenshots
 |

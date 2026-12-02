@@ -60,16 +60,22 @@ class FrameIndexer:
         if db_path == ":memory:":
             return db_path
         path = Path(db_path)
+        project_root = Path(__file__).resolve().parent.parent
         if not path.is_absolute():
-            project_root = Path(__file__).resolve().parent.parent
             path = project_root / path
+        # On Streamlit Cloud the repo checkout (/mount/src) is replaced on every
+        # update, so a live SQLite/Chroma store inside it breaks. Keep the live
+        # data in a writable temp folder; the dashboard rebuilds it from
+        # results.json anyway.
+        if str(project_root).startswith("/mount/src"):
+            path = Path(tempfile.gettempdir()) / "drone_security" / path.name
         return str(path)
 
     def _connect(self, path: str) -> sqlite3.Connection:
         """Create the parent folder (if needed) and open the SQLite connection"""
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-        return sqlite3.connect(path, check_same_thread=False)
+        return sqlite3.connect(path, check_same_thread=False, timeout=30)
 
     def _initialize_database(self):
         """Create SQLite tables for frame storage"""
@@ -414,6 +420,12 @@ class FrameIndexer:
             results.append(result)
         return results
 
+    def _delete_all_rows(self):
+        """Delete every alert and frame row"""
+        self.conn.execute("DELETE FROM alerts")
+        self.conn.execute("DELETE FROM frames")
+        self.conn.commit()
+
     def clear_all(self):
         """
         Wipe all frames and alerts from the database.
@@ -421,9 +433,18 @@ class FrameIndexer:
         from previous runs doesn't bleed through.
         """
         with self.db_lock:
-            self.conn.execute("DELETE FROM alerts")
-            self.conn.execute("DELETE FROM frames")
-            self.conn.commit()
+            try:
+                self._delete_all_rows()
+            except sqlite3.Error as e:
+                # Stale / read-only / locked handle: reopen the database and retry once
+                print(f"⚠ clear_all failed ({e}); reopening database and retrying")
+                try:
+                    if self.conn:
+                        self.conn.close()
+                except Exception:
+                    pass
+                self._initialize_database()
+                self._delete_all_rows()
         # Also clear ChromaDB collection so semantic search is fresh
         if self.chroma_collection is not None:
             try:

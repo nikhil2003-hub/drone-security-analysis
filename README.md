@@ -4,7 +4,7 @@ An intelligent AI-powered security monitoring system that analyzes drone video f
 
 > [!IMPORTANT]
 > **Project Deliverables:**
-> - 📄 **[Detailed Project Report (PDF)](assets/Project%20Report.pdf)**: Detailed report covering design decisions, model selections, database schemas, prompt engineering, and verified results.
+> - 📄 **[Detailed Project Report (PDF)](assets/Project%20Report1.pdf)**: Detailed report covering design decisions, model selections, database schemas, prompt engineering, and verified results.
 > - 📂 **All diagrams and screenshots** are available under the [`assets/`](assets) directory.
 
 ---
@@ -186,12 +186,14 @@ Once cached, you can run completely offline by setting `HF_HUB_OFFLINE=1` (Power
 
 ### Pattern 1: One-Shot Video Analysis
 
-Process the included synthetic test video (`sample_data/demo_drone_feed.mp4`) or your own video file and export findings to JSON:
+Process the included 8-scene synthetic test video (`sample_data/demo_drone_feed.mp4`) across simulated night-shift timestamps (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `NORMAL`) and export findings to JSON:
 
 ```bash
 python src/live_pipeline.py \
   --video sample_data/demo_drone_feed.mp4 \
   --fps 0.5 \
+  --start-time 2026-12-02T22:30:00 \
+  --step-minutes 45 \
   --export results.json
 ```
 
@@ -266,8 +268,8 @@ streamlit run src/dashboard.py
 ```
 
 Use the sidebar to load a `results.json` exported by the pipeline, then explore:
-- **Dashboard** tab: key metrics, alerts by severity chart, recent alerts, and alert timeline
-- **Frames** tab: indexed frame metadata table and thumbnail gallery of saved JPEG images
+- **Dashboard** tab: key metrics, alerts by severity chart (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), recent alerts, and alert timeline
+- **Frames** tab: indexed frame metadata table with per-frame `Classification` filter (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `NORMAL`) and thumbnail gallery of saved JPEG images
 - **Alerts** tab: severity-filtered alerts with expandable frame image proof
 - **Query** tab: structured SQLite queries by activity type, location, time range, or object keyword
 - **Q&A** tab: natural-language questions with cited source frames and thumbnails
@@ -276,33 +278,35 @@ Use the sidebar to load a `results.json` exported by the pipeline, then explore:
 #### Dashboard Screenshots Gallery
 
 <details>
-<summary>📸 Click to view Dashboard & Navigation Screenshots</summary>
+<summary>📸 Click to view Dashboard & Frame Index Screenshots</summary>
 
 | Screenshot | Screenshot |
 |---|---|
-| <img src="assets/application_screenshots/2026-06-14_19-12_1.png" width="450" alt="Dashboard 1"> | <img src="assets/application_screenshots/2026-06-14_19-12_2.png" width="450" alt="Dashboard 2"> |
-| <img src="assets/application_screenshots/2026-06-14_19-12_3.png" width="450" alt="Dashboard 3"> | <img src="assets/application_screenshots/2026-06-14_19-12_4.png" width="450" alt="Dashboard 4"> |
+| <img src="assets/application_screenshots/image.png" width="450" alt="Dashboard Overview"> | <img src="assets/application_screenshots/image%20copy.png" width="450" alt="Alert Timeline"> |
+| <img src="assets/application_screenshots/image%20copy%202.png" width="450" alt="Frame Index & Classification Filter"> | <img src="assets/application_screenshots/image%20copy%203.png" width="450" alt="Saved Frame Gallery 1-6"> |
+| <img src="assets/application_screenshots/image%20copy%204.png" width="450" alt="Saved Frame Gallery 4-8"> | |
 
 </details>
 
 <details>
-<summary>📸 Click to view Frame Analysis & Alert Proofs</summary>
+<summary>📸 Click to view Alerts (LOW / MEDIUM / HIGH / CRITICAL) & Query Screenshots</summary>
 
 | Screenshot | Screenshot |
 |---|---|
-| <img src="assets/application_screenshots/2026-06-14_19-13.png" width="450" alt="Alerts 1"> | <img src="assets/application_screenshots/2026-06-14_19-13_1.png" width="450" alt="Alerts 2"> |
-| <img src="assets/application_screenshots/2026-06-14_19-13_2.png" width="450" alt="Alerts 3"> | <img src="assets/application_screenshots/2026-06-14_19-13_3.png" width="450" alt="Alerts 4"> |
-| <img src="assets/application_screenshots/2026-06-14_19-13_4.png" width="450" alt="Alerts 5"> | |
+| <img src="assets/application_screenshots/image%20copy%205.png" width="450" alt="Alerts LOW"> | <img src="assets/application_screenshots/image%20copy%206.png" width="450" alt="Alerts MEDIUM"> |
+| <img src="assets/application_screenshots/image%20copy%207.png" width="450" alt="Alerts HIGH"> | <img src="assets/application_screenshots/image%20copy%208.png" width="450" alt="Alerts CRITICAL"> |
+| <img src="assets/application_screenshots/image%20copy%209.png" width="450" alt="Query Frames"> | |
 
 </details>
 
 <details>
-<summary>📸 Click to view Q&A Interface & Summary Reports</summary>
+<summary>📸 Click to view Q&A Citations & Summary Report Screenshots</summary>
 
 | Screenshot | Screenshot |
 |---|---|
-| <img src="assets/application_screenshots/2026-06-14_19-16.png" width="450" alt="QA 1"> | <img src="assets/application_screenshots/2026-06-14_19-16_1.png" width="450" alt="QA 2"> |
-| <img src="assets/application_screenshots/2026-06-14_19-16_2.png" width="450" alt="QA 3"> | |
+| <img src="assets/application_screenshots/image%20copy%2010.png" width="450" alt="Q&A Question & Answer"> | <img src="assets/application_screenshots/image%20copy%2011.png" width="450" alt="Q&A Full Answer"> |
+| <img src="assets/application_screenshots/image%20copy%2012.png" width="450" alt="Q&A Citation Frame 2"> | <img src="assets/application_screenshots/image%20copy%2013.png" width="450" alt="Q&A Citation Frame 3"> |
+| <img src="assets/application_screenshots/image%20copy%2014.png" width="450" alt="Q&A Citation Frame 6 CRITICAL"> | <img src="assets/application_screenshots/image%20copy%2015.png" width="450" alt="Shift Summary Report"> |
 
 </details>
 
@@ -329,10 +333,12 @@ All configuration defaults live in [`src/config.py`](src/config.py) as frozen da
 
 | Parameter | Default | Description |
 | :--- | :--- | :--- |
+| `critical_hours` | `(22, 23, 0, 1, 2, 3, 4, 5)` | Off-hours window for critical vehicle+person intrusion alerts |
 | `loitering_hours` | `(23, 0, 1, 2)` | Hours that trigger loitering alerts |
 | `night_vehicle_hours` | `(23, 0, 1, 2, 3, 4, 5, 6)` | Off-hours for night vehicle alerts |
-| `loitering_threat_score` | `8` | Threat score for loitering (1-10) |
-| `perimeter_threat_score` | `6` | Threat score for perimeter breach |
+| `critical_threat_score` | `10` | Threat score for critical intrusion (`CRITICAL`, 1-10) |
+| `loitering_threat_score` | `8` | Threat score for loitering (`HIGH`, 1-10) |
+| `perimeter_threat_score` | `6` | Threat score for perimeter breach (`MEDIUM`, 1-10) |
 | `dwell_time_min_frames` | `3` | Minimum frames to trigger dwell alert |
 | `dwell_time_min_minutes` | `240` | Minimum dwell duration (minutes) |
 
@@ -358,6 +364,8 @@ All configuration defaults live in [`src/config.py`](src/config.py) as frozen da
 | `--export [path]` | JSON export location (defaults to `results.json` when flag has no value) |
 | `--loop` / `--no-loop` | Loop the video continuously until interrupted |
 | `--append` / `--no-append` | Merge with existing export file instead of overwriting |
+| `--start-time <iso>` | Optional ISO-8601 base timestamp for simulated shift playback |
+| `--step-minutes <float>` | Minutes to advance per processed frame when `--start-time` is set |
 
 ---
 
@@ -382,7 +390,7 @@ Drone-Security-Analyst-Agent-master/
 |-- results.json                    # Sample exported pipeline output
 |
 |-- assets/
-|   |-- Project Report.pdf          # Detailed project report
+|   |-- Project Report1.pdf         # Detailed project report
 |   |-- diagrams/                   # Architecture and pipeline flowcharts
 |   `-- application_screenshots/    # Streamlit dashboard screenshots
 |

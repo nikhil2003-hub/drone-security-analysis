@@ -1,6 +1,7 @@
 """
 LangChain Agent: Orchestrates security analysis, pattern detection, and Q&A
 """
+import os
 import sys
 import math
 from pathlib import Path
@@ -8,17 +9,31 @@ from typing import Dict, List, Any, Optional, Callable, Tuple
 from dataclasses import dataclass
 from datetime import datetime
 
-# Ensure project root is in sys.path
+# Ensure project root and src are in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+SRC_DIR = PROJECT_ROOT / "src"
+for _p in (PROJECT_ROOT, SRC_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from frame_indexer import FrameIndexer
 from alert_engine import AlertEngine, Alert
-from vlm_processor import VLMProcessor
 from config import DATABASE_CONFIG, VLM_CONFIG, LLM_CONFIG
 from bm25 import BM25
 from prompts import AGENT_QA_PROMPT
+
+
+def _default_load_models() -> str:
+    """
+    Heavy models (Qwen2-VL-2B, Qwen2.5-1.5B) need several GB of RAM.
+    On Streamlit Community Cloud (repo mounted under /mount/src) they would
+    exhaust memory, so they are OFF by default there and ON everywhere else.
+    Override with the environment variable LOAD_MODELS=1 or LOAD_MODELS=0.
+    """
+    return "0" if str(PROJECT_ROOT).startswith("/mount/src") else "1"
+
+
+LOAD_MODELS = os.getenv("LOAD_MODELS", _default_load_models()) == "1"
 
 
 @dataclass
@@ -52,17 +67,28 @@ class SecurityAnalystAgent:
     ):
         """Initialize the agent with indexer and alert engine"""
         self.indexer = FrameIndexer(db_path)
-        self.vlm_processor = vlm_processor or VLMProcessor(model_name=vlm_model)
-        self.alert_engine = AlertEngine(vlm_processor=self.vlm_processor, llm_processor=self)
-        self.context = AgentContext()
-        self.tools = self._register_tools()
-        
-        # Load 2B LLM for Q&A
+
+        # QA LLM state (set BEFORE the alert engine, which may call query_llm)
         self.llm = None
         self.tokenizer = None
+        self.device = "cpu"
         self.llm_model_name = LLM_CONFIG.model_name
         self.llm_model_repo = LLM_CONFIG.model_repo
         self.llm_attempted = False
+
+        # Only load the vision model when heavy models are enabled
+        if vlm_processor is not None:
+            self.vlm_processor = vlm_processor
+        elif LOAD_MODELS:
+            from vlm_processor import VLMProcessor
+            self.vlm_processor = VLMProcessor(model_name=vlm_model)
+        else:
+            print("ℹ LOAD_MODELS is off: VLM not loaded (viewer / retrieval-only mode)")
+            self.vlm_processor = None
+
+        self.alert_engine = AlertEngine(vlm_processor=self.vlm_processor, llm_processor=self)
+        self.context = AgentContext()
+        self.tools = self._register_tools()
 
     def _initialize_llm(self):
         """Initialize the LLM model for Q&A via HuggingFace Transformers."""
@@ -98,9 +124,15 @@ class SecurityAnalystAgent:
             raise e
 
     def query_llm(self, prompt: str) -> str:
-        """Query the Qwen2.5 LLM model directly."""
-        if LLM_CONFIG.enabled and self.llm is None:
-            self._initialize_llm()
+        """Query the Qwen2.5 LLM model directly (returns "" when unavailable)."""
+        if not LOAD_MODELS:
+            return ""
+        if LLM_CONFIG.enabled and self.llm is None and not self.llm_attempted:
+            try:
+                self._initialize_llm()
+            except Exception as e:
+                print(f"⚠ QA LLM unavailable: {e}")
+                return ""
         if self.llm is None:
             return ""
         try:
@@ -326,8 +358,8 @@ class SecurityAnalystAgent:
         if not frames:
             return "Based on the security logs, no relevant events were found matching your query."
             
-        # If the 2B QA LLM is loaded, use it to answer the question using the retrieved context!
-        if LLM_CONFIG.enabled and self.llm is None and not self.llm_attempted:
+        # If the 2B QA LLM is available, use it to answer using the retrieved context
+        if LOAD_MODELS and LLM_CONFIG.enabled and self.llm is None and not self.llm_attempted:
             try:
                 self._initialize_llm()
             except Exception as e:
@@ -342,7 +374,9 @@ class SecurityAnalystAgent:
             prompt = AGENT_QA_PROMPT.format(context=context, question=question)
             
             try:
-                return self.query_llm(prompt)
+                llm_answer = self.query_llm(prompt)
+                if llm_answer:
+                    return llm_answer
             except Exception as e:
                 print(f"⚠ QA LLM generation failed: {e}. Falling back to dynamic summary.")
 

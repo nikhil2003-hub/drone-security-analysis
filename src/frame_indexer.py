@@ -2,8 +2,10 @@
 Frame Indexer: Stores frames with metadata and embeddings for semantic search
 Hybrid approach: SQLite for metadata + ChromaDB for semantic embeddings
 """
+import os
 import sqlite3
 import json
+import tempfile
 import threading
 from typing import List, Dict, Any, Optional, Tuple
 from datetime import datetime
@@ -25,7 +27,7 @@ class FrameIndexer:
 
     def __init__(self, db_path: str = DATABASE_CONFIG.db_path):
         """Initialize the frame indexing database"""
-        self.db_path = db_path
+        self.db_path = self._resolve_db_path(db_path)
         self.conn = None
         self.db_lock = threading.RLock()
         self._initialize_database()
@@ -36,17 +38,54 @@ class FrameIndexer:
         self.embed_model = None
         
         try:
-            persist_dir = str(Path(self.db_path).parent / "chroma_db")
-            self.chroma_client = chromadb.PersistentClient(path=persist_dir)
+            persist_dir = Path(self.db_path).parent / "chroma_db"
+            if self.db_path == ":memory:":
+                persist_dir = Path(tempfile.gettempdir()) / "drone_security" / "chroma_db"
+            persist_dir.mkdir(parents=True, exist_ok=True)
+            self.chroma_client = chromadb.PersistentClient(path=str(persist_dir))
             self.embed_model = SentenceTransformer("all-MiniLM-L6-v2")
             self.chroma_collection = self.chroma_client.get_or_create_collection("drone_frames")
             print("✓ Initialized ChromaDB & SentenceTransformer for FrameIndexer")
         except Exception as e:
             print(f"⚠ Failed to initialize ChromaDB/SentenceTransformer: {e}")
 
+    @staticmethod
+    def _resolve_db_path(db_path: str) -> str:
+        """
+        Resolve a relative database path against the project root (the parent
+        of the src/ folder) instead of the current working directory, so the
+        same path works locally, in tests, and on Streamlit Cloud.
+        """
+        db_path = str(db_path)
+        if db_path == ":memory:":
+            return db_path
+        path = Path(db_path)
+        if not path.is_absolute():
+            project_root = Path(__file__).resolve().parent.parent
+            path = project_root / path
+        return str(path)
+
+    def _connect(self, path: str) -> sqlite3.Connection:
+        """Create the parent folder (if needed) and open the SQLite connection"""
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        return sqlite3.connect(path, check_same_thread=False)
+
     def _initialize_database(self):
         """Create SQLite tables for frame storage"""
-        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        try:
+            self.conn = self._connect(self.db_path)
+        except (OSError, sqlite3.OperationalError) as e:
+            # Read-only or missing location (e.g. hosted environments):
+            # fall back to a writable temp directory instead of crashing.
+            fallback = os.path.join(
+                tempfile.gettempdir(), "drone_security", Path(self.db_path).name
+            )
+            print(f"⚠ Could not open database at {self.db_path} ({e}); "
+                  f"falling back to {fallback}")
+            self.db_path = fallback
+            self.conn = self._connect(self.db_path)
+
         self.conn.row_factory = sqlite3.Row
 
         with self.db_lock:

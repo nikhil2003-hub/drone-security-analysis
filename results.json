@@ -1,0 +1,78 @@
+{
+  "summary": {
+    "video_source": "sample_data\\demo_drone_feed.mp4",
+    "loop": false,
+    "completed": true,
+    "vlm_available": true,
+    "vlm_model": "qwen2-vl",
+    "frames_processed": 3,
+    "total_alerts": 0,
+    "high_alerts": 0,
+    "medium_alerts": 0,
+    "low_alerts": 0,
+    "avg_processing_time_ms": 71366.24966666666
+  },
+  "frames": [
+    {
+      "frame_id": 1,
+      "timestamp": "2026-12-02T11:04:34.537098",
+      "description": "A road with white dashed lines running horizontally across its center.",
+      "objects": [
+        "road"
+      ],
+      "activity_type": "empty",
+      "confidence": 0.85,
+      "processing_time_ms": 67796.71,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 60,
+        "source_frame_pos": 20,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000001_sample.jpg",
+      "alerts": []
+    },
+    {
+      "frame_id": 2,
+      "timestamp": "2026-12-02T11:04:34.556486",
+      "description": "A blue truck is driving down an empty road.",
+      "objects": [
+        "scene"
+      ],
+      "activity_type": "vehicle",
+      "confidence": 0.85,
+      "processing_time_ms": 67197.79,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 60,
+        "source_frame_pos": 40,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000002_sample.jpg",
+      "alerts": []
+    },
+    {
+      "frame_id": 3,
+      "timestamp": "2026-12-02T11:04:34.574008",
+      "description": "A blue vehicle is driving down an empty road with white dashed lines, while a person in red stands near the edge.",
+      "objects": [
+        "person"
+      ],
+      "activity_type": "vehicle",
+      "confidence": 0.85,
+      "processing_time_ms": 79104.25,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 60,
+        "source_frame_pos": 60,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000003_sample.jpg",
+      "alerts": []
+    }
+  ],
+  "all_alerts": []
+}

@@ -1,0 +1,29 @@
+# Core ML / Vision
+torch>=2.1.0
+torchvision>=0.16.0
+transformers>=4.45.0
+qwen-vl-utils>=0.0.8
+
+# Computer Vision
+opencv-python>=4.8.0
+pillow>=10.0.0
+
+# Vector Search & Embeddings
+chromadb>=0.4.17
+sentence-transformers>=2.2.2
+
+# Agent & Orchestration
+langchain>=0.1.14
+langchain-community>=0.0.38
+
+# Dashboard
+streamlit>=1.28.0
+
+# Data & Utilities
+numpy>=1.24.0
+pandas>=2.1.0
+python-dotenv>=1.0.0
+pydantic>=2.5.0
+
+# Testing
+pytest>=7.4.0

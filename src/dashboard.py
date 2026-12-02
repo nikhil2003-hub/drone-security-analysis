@@ -18,9 +18,49 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 # Import our components
-from frame_indexer import FrameIndexer
-from alert_engine import AlertEngine
 from agent import SecurityAnalystAgent
+
+
+@st.cache_resource(show_spinner="Starting security agent …")
+def get_agent():
+    """
+    Build the agent ONCE per server process (not on every rerun / session).
+    Its indexer (SQLite + ChromaDB + embedding model) is reused everywhere.
+    """
+    return SecurityAnalystAgent()
+
+
+def get_indexer():
+    """Shared FrameIndexer owned by the cached agent (never close it)."""
+    return st.session_state.agent.indexer
+
+
+def resolve_path(path: str) -> Path:
+    """Resolve a user/JSON path: as given, else relative to the project root."""
+    p = Path(str(path).replace("\\", "/"))
+    if p.exists():
+        return p
+    candidate = PROJECT_ROOT / p
+    return candidate if candidate.exists() else p
+
+
+def resolve_image_path(img_path):
+    """
+    Find a saved frame image on this machine. results.json may contain paths
+    from another computer (absolute or Windows-style), so fall back to
+    <project>/data/frames/<filename>.
+    """
+    if not img_path:
+        return None
+    normalized = str(img_path).replace("\\", "/")
+    for cand in (
+        Path(normalized),
+        PROJECT_ROOT / normalized,
+        PROJECT_ROOT / "data" / "frames" / Path(normalized).name,
+    ):
+        if cand.exists():
+            return str(cand)
+    return normalized  # keep original so the UI can report it as missing
 
 
 def load_from_results_json(path: str):
@@ -34,10 +74,10 @@ def load_from_results_json(path: str):
     Returns a normalised dict {"frames": [...], "all_alerts": [...], "summary": {...}}
     or None if the file does not exist.
     """
-    results_file = Path(path)
+    results_file = resolve_path(path)
     if not results_file.exists():
         return None
-    with open(results_file) as f:
+    with open(results_file, encoding="utf-8") as f:
         data = json.load(f)
     if isinstance(data, list):
         # Old simulated_frames.json – flat list of frame dicts
@@ -75,7 +115,7 @@ def import_results_into_agent(agent, results: dict) -> dict:
         # Track saved image path (None if the frame wasn't sampled/saved)
         img_path = frame.get("image_path")
         if img_path:
-            frame_image_paths[fid] = img_path
+            frame_image_paths[fid] = resolve_image_path(img_path)
 
         indexer.store_frame(
             frame_id=fid,
@@ -104,7 +144,6 @@ def import_results_into_agent(agent, results: dict) -> dict:
                 pass
 
     # Persist image path map in session state for the UI to use
-    import streamlit as st
     st.session_state.frame_image_paths = frame_image_paths
 
     # Build session results compatible with the rest of the dashboard
@@ -134,20 +173,21 @@ def import_results_into_agent(agent, results: dict) -> dict:
     }
 
 
-
-
 def initialize_session_state():
     """Initialize Streamlit session state"""
     if 'agent' not in st.session_state:
-        st.session_state.agent = SecurityAnalystAgent()
+        st.session_state.agent = get_agent()
     if 'frames_processed' not in st.session_state:
         st.session_state.frames_processed = False
     if 'results_json_path' not in st.session_state:
         st.session_state.results_json_path = "results.json"
+    if 'frame_image_paths' not in st.session_state:
+        st.session_state.frame_image_paths = {}
 
 
 def main():
     """Main dashboard application"""
+    # set_page_config must be the first Streamlit command
     st.set_page_config(
         page_title="Drone Security Analyst",
         page_icon="🚁",
@@ -191,7 +231,6 @@ def main():
                         f"✓ Loaded {results['frames_processed']} frames "
                         f"and {len(results['alerts_generated'])} alerts from {results_path}"
                     )
-
 
         # View options
         view_mode = st.radio(
@@ -238,10 +277,7 @@ def show_dashboard(results):
         st.metric("🔴 High Risk", high_risk)
     
     with col4:
-        indexer = FrameIndexer()
-        frame_count = indexer.get_frame_count()
-        indexer.close()
-        st.metric("Indexed Frames", frame_count)
+        st.metric("Indexed Frames", get_indexer().get_frame_count())
     
     st.markdown("---")
     
@@ -261,13 +297,9 @@ def show_dashboard(results):
         df_severity = pd.DataFrame({
             'Severity': list(severity_counts.keys()),
             'Count': list(severity_counts.values()),
-            'Color': ['#FF0000', '#FF6B6B', '#FFA500', '#FFFF00']
         })
         
-        st.bar_chart(
-            df_severity.set_index('Severity')['Count'],
-            use_container_width=True
-        )
+        st.bar_chart(df_severity.set_index('Severity')['Count'])
     
     with col2:
         st.subheader("Recent Alerts")
@@ -301,7 +333,7 @@ def show_dashboard(results):
             })
         
         df_timeline = pd.DataFrame(timeline_data)
-        st.dataframe(df_timeline, use_container_width=True, hide_index=True)
+        st.dataframe(df_timeline, width="stretch", hide_index=True)
     else:
         st.info("No alerts to display")
 
@@ -310,12 +342,11 @@ def show_frames():
     """Display all processed frames with severity classification and thumbnails"""
     st.header("📹 Frame Index")
 
-    indexer = FrameIndexer()
+    indexer = get_indexer()
     frames = indexer.get_frames_for_shift_summary()
     all_alerts = indexer.get_all_alerts(limit=1000)
-    indexer.close()
 
-    frame_image_paths = getattr(st.session_state, "frame_image_paths", {})
+    frame_image_paths = st.session_state.get("frame_image_paths", {})
     severity_rank = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "NORMAL": 0}
     frame_severity = {}
     for a in all_alerts:
@@ -348,7 +379,7 @@ def show_frames():
             }
             for f in filtered_frames
         ])
-        st.dataframe(df_frames, use_container_width=True, hide_index=True)
+        st.dataframe(df_frames, width="stretch", hide_index=True)
 
         # Thumbnail gallery for frames that have saved images
         saved = [(f, frame_image_paths[f['frame_id']]) for f in filtered_frames if frame_image_paths.get(f['frame_id'])]
@@ -357,14 +388,13 @@ def show_frames():
             st.subheader(f"📸 Saved Frame Images ({len(saved)} frames)")
             cols = st.columns(3)
             for idx, (frame, img_path) in enumerate(saved):
-                from pathlib import Path as _Path
                 cls = frame_severity.get(frame['frame_id'], 'NORMAL')
                 with cols[idx % 3]:
-                    if _Path(img_path).exists():
+                    if Path(img_path).exists():
                         st.image(
                             img_path,
                             caption=f"#{frame['frame_id']} [{cls}] · {frame['timestamp'][:19]}\n{frame['location']} · {frame['activity_type']}",
-                            use_container_width=True
+                            width="stretch"
                         )
                     else:
                         st.caption(f"Frame #{frame['frame_id']}: image missing")
@@ -374,18 +404,14 @@ def show_frames():
         st.info("No frames indexed yet")
 
 
-
-
 def show_alerts():
     """Display all alerts with frame image proof"""
     st.header("🚨 All Alerts")
 
-    indexer = FrameIndexer()
-    all_alerts = indexer.get_all_alerts()
-    indexer.close()
+    all_alerts = get_indexer().get_all_alerts()
 
     # Image path lookup from session state (populated when results.json is loaded)
-    frame_image_paths = getattr(st.session_state, "frame_image_paths", {})
+    frame_image_paths = st.session_state.get("frame_image_paths", {})
 
     if all_alerts:
         col1, col2 = st.columns([3, 1])
@@ -417,18 +443,16 @@ def show_alerts():
                         st.caption(f"Frame: {alert['description'][:120]}")
                 with col_img:
                     fid = alert.get('frame_id')
-                    img_path = frame_image_paths.get(fid) if fid else None
+                    img_path = frame_image_paths.get(fid) if fid is not None else None
                     if img_path:
-                        from pathlib import Path as _Path
-                        if _Path(img_path).exists():
-                            st.image(img_path, caption=f"Frame #{fid}", use_container_width=True)
+                        if Path(img_path).exists():
+                            st.image(img_path, caption=f"Frame #{fid}", width="stretch")
                         else:
                             st.caption(f"📷 Image not found:\n{img_path}")
                     else:
                         st.caption("📷 No frame image saved for this alert")
     else:
         st.info("No alerts generated")
-
 
 
 def show_query_interface():
@@ -440,7 +464,9 @@ def show_query_interface():
         ["By Activity Type", "By Location", "By Time Range", "By Object Keyword"]
     )
     
-    indexer = FrameIndexer()
+    indexer = get_indexer()
+    all_frames = indexer.get_frames_for_shift_summary()
+    results = None  # None = nothing searched yet; [] = searched, no matches
     
     if query_type == "By Activity Type":
         activity = st.selectbox("Select Activity", ["vehicle", "person", "vehicle+person", "empty"])
@@ -448,19 +474,21 @@ def show_query_interface():
         st.write(f"Found {len(results)} frames with activity: {activity}")
     
     elif query_type == "By Location":
-        location = st.selectbox(
-            "Select Location",
-            ["Main Gate", "Garage", "Perimeter Fence", "Parking Lot"]
-        )
+        # Offer the locations that actually exist in the data
+        locations = sorted({f['location'] for f in all_frames}) or ["Main Gate"]
+        location = st.selectbox("Select Location", locations)
         results = indexer.query_by_location(location)
         st.write(f"Found {len(results)} frames at location: {location}")
     
     elif query_type == "By Time Range":
+        timestamps = sorted(f['timestamp'] for f in all_frames)
+        default_start = timestamps[0] if timestamps else "2026-12-02T00:00:00"
+        default_end = timestamps[-1] if timestamps else "2026-12-02T23:59:59"
         col1, col2 = st.columns(2)
         with col1:
-            start_time = st.text_input("Start Time (YYYY-MM-DD HH:MM:SS)", "2026-06-13 00:00:00")
+            start_time = st.text_input("Start Time (as stored, e.g. YYYY-MM-DDTHH:MM:SS)", default_start)
         with col2:
-            end_time = st.text_input("End Time (YYYY-MM-DD HH:MM:SS)", "2026-06-13 23:59:59")
+            end_time = st.text_input("End Time (as stored, e.g. YYYY-MM-DDTHH:MM:SS)", default_end)
         
         if st.button("Query"):
             results = indexer.query_by_timestamp_range(start_time, end_time)
@@ -473,7 +501,7 @@ def show_query_interface():
             st.write(f"Found {len(results)} frames containing '{keyword}'")
     
     # Display results
-    if 'results' in locals() and results:
+    if results:
         enriched_results = [st.session_state.agent._enrich_frame_with_alert_context(r) for r in results]
         st.subheader("Query Results")
         df_results = pd.DataFrame([
@@ -487,11 +515,9 @@ def show_query_interface():
             }
             for r in enriched_results
         ])
-        st.dataframe(df_results, use_container_width=True, hide_index=True)
-    elif 'results' in locals():
+        st.dataframe(df_results, width="stretch", hide_index=True)
+    elif results is not None:
         st.info("No results found")
-    
-    indexer.close()
 
 
 def show_qa_interface():
@@ -499,7 +525,7 @@ def show_qa_interface():
     st.header("❓ Ask Questions About the Shift")
 
     agent = st.session_state.agent
-    frame_image_paths = getattr(st.session_state, "frame_image_paths", {})
+    frame_image_paths = st.session_state.get("frame_image_paths", {})
 
     st.write("Examples:")
     st.write("- How many vehicles detected?")
@@ -537,9 +563,8 @@ def show_qa_interface():
 
                     with col_img:
                         if img_path:
-                            from pathlib import Path as _Path
-                            if _Path(img_path).exists():
-                                st.image(img_path, caption=f"Frame #{fid}", use_container_width=True)
+                            if Path(img_path).exists():
+                                st.image(img_path, caption=f"Frame #{fid}", width="stretch")
                             else:
                                 st.caption(f"📷 Image file missing:\n`{img_path}`")
                         else:
@@ -568,7 +593,6 @@ def show_qa_interface():
             st.info("No matching frames found for this query.")
 
 
-
 def show_summary_report(results):
     """Display comprehensive summary report"""
     st.header("📋 Shift Summary Report")
@@ -578,14 +602,14 @@ def show_summary_report(results):
     
     st.text(summary)
     
-    # Export option
-    if st.button("📥 Download Summary as Text"):
-        st.download_button(
-            label="Download",
-            data=summary,
-            file_name=f"security_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
-            mime="text/plain"
-        )
+    # Export option (download_button must NOT be nested inside st.button,
+    # otherwise it disappears on the rerun triggered by the click)
+    st.download_button(
+        label="📥 Download Summary as Text",
+        data=summary,
+        file_name=f"security_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
+        mime="text/plain"
+    )
 
 
 if __name__ == "__main__":

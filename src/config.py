@@ -95,8 +95,11 @@ class LLMConfig:
 @dataclass(frozen=True)
 class AlertRuleConfig:
     """Alert rule thresholds and severity values."""
+    critical_hours: Tuple[int, ...] = (22, 23, 0, 1, 2, 3, 4, 5)
     loitering_hours: Tuple[int, ...] = (23, 0, 1, 2)
     night_vehicle_hours: Tuple[int, ...] = (23, 0, 1, 2, 3, 4, 5, 6)
+    critical_severity: str = "CRITICAL"
+    critical_threat_score: int = 10
     loitering_severity: str = "HIGH"
     loitering_threat_score: int = 8
     perimeter_severity: str = "MEDIUM"

@@ -305,13 +305,45 @@ class VLMProcessor:
             category.lower(): category
             for category in DETECTION_CONFIG.object_categories
         }
-        normalized_objects = [
-            allowed_objects[obj.strip().lower()]
-            for obj in objects
-            if isinstance(obj, str) and obj.strip().lower() in allowed_objects
-        ]
-        if not normalized_objects:
-            normalized_objects = ["scene"]
+        object_synonyms = {
+            "car": "vehicle",
+            "truck": "vehicle",
+            "van": "vehicle",
+            "suv": "vehicle",
+            "sedan": "vehicle",
+            "pickup": "vehicle",
+            "bus": "vehicle",
+            "motorcycle": "vehicle",
+            "human": "person",
+            "man": "person",
+            "woman": "person",
+            "people": "person",
+            "pedestrian": "person",
+            "individual": "person",
+            "fence": "gate",
+            "entrance": "gate",
+            "wall": "gate",
+            "house": "building",
+            "warehouse": "building",
+            "structure": "building",
+            "street": "road",
+            "highway": "road",
+            "driveway": "road",
+            "path": "road",
+            "grass": "nature",
+            "tree": "nature",
+            "trees": "nature",
+            "field": "nature",
+        }
+        normalized_objects = []
+        for obj in objects:
+            if not isinstance(obj, str):
+                continue
+            key = obj.strip().lower()
+            mapped = allowed_objects.get(key) or object_synonyms.get(key)
+            if mapped and mapped not in normalized_objects:
+                normalized_objects.append(mapped)
+        description = parsed.get("description") or raw_output or "Frame analyzed by VLM"
 
         activity_type = parsed.get("activity_type", "empty")
         allowed_activities = {
@@ -321,9 +353,22 @@ class VLMProcessor:
         if isinstance(activity_type, str) and activity_type.strip().lower() in allowed_activities:
             activity_type = allowed_activities[activity_type.strip().lower()]
         else:
-            activity_type = "empty"
+            activity_type = self._infer_activity_type(description)
 
-        description = parsed.get("description") or raw_output or "Frame analyzed by VLM"
+        if not normalized_objects:
+            desc_lower = description.lower()
+            for word, mapped in object_synonyms.items():
+                if word in desc_lower and mapped not in normalized_objects:
+                    normalized_objects.append(mapped)
+            for key, cat in allowed_objects.items():
+                if key in desc_lower and cat not in normalized_objects:
+                    normalized_objects.append(cat)
+            if activity_type in ("vehicle", "vehicle+person") and "vehicle" not in normalized_objects:
+                normalized_objects.append("vehicle")
+            if activity_type in ("person", "vehicle+person") and "person" not in normalized_objects:
+                normalized_objects.append("person")
+        if not normalized_objects:
+            normalized_objects = ["scene"]
 
         return {
             "description": description,

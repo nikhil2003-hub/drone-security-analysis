@@ -41,7 +41,9 @@ class LiveSecurityAnalysisPipeline:
         db_path: str = PIPELINE_CONFIG.db_path,
         vlm_processor=None,
         fps_limit: float = STREAM_CONFIG.fps_limit,
-        loop: bool = STREAM_CONFIG.loop
+        loop: bool = STREAM_CONFIG.loop,
+        start_time: Optional[str] = None,
+        step_minutes: float = 0.0,
     ):
         """
         Initialize live analysis pipeline
@@ -51,10 +53,15 @@ class LiveSecurityAnalysisPipeline:
             db_path: Database path for storing frames and alerts
             vlm_processor: VLM processor for frame analysis
             fps_limit: Frame rate limit for processing
+            loop: Whether to loop input video
+            start_time: Optional ISO-8601 base timestamp for simulated shift playback
+            step_minutes: Minutes to advance timestamp per processed frame when start_time is set
         """
         self.video_source = video_source
         self.fps_limit = fps_limit
         self.loop = loop
+        self.start_time = datetime.fromisoformat(start_time) if start_time else None
+        self.step_minutes = float(step_minutes)
         self.use_vlm = True
         self.is_running = False
         self.completed = False
@@ -130,11 +137,18 @@ class LiveSecurityAnalysisPipeline:
                 break
             
             try:
+                from datetime import timedelta
+                effective_timestamp = (
+                    (self.start_time + timedelta(minutes=self.step_minutes * self.frames_processed)).isoformat(timespec="seconds")
+                    if self.start_time is not None
+                    else stream_frame.timestamp
+                )
+
                 # 1. Generate frame description
                 frame_desc = self.frame_generator.describe_frame(
                     stream_frame.frame_data,
                     stream_frame.frame_id,
-                    stream_frame.timestamp
+                    effective_timestamp
                 )
                 
                 self.frame_descriptions.append(frame_desc)
@@ -249,7 +263,8 @@ class LiveSecurityAnalysisPipeline:
             "vlm_model": self.vlm_processor.model_name if self.vlm_processor else "unknown",
             "frames_processed": self.frames_processed,
             "total_alerts": len(self.alerts_generated),
-            "high_alerts": len([a for a in self.alerts_generated if a.severity in ["HIGH", "CRITICAL"]]),
+            "critical_alerts": len([a for a in self.alerts_generated if a.severity == "CRITICAL"]),
+            "high_alerts": len([a for a in self.alerts_generated if a.severity == "HIGH"]),
             "medium_alerts": len([a for a in self.alerts_generated if a.severity == "MEDIUM"]),
             "low_alerts": len([a for a in self.alerts_generated if a.severity == "LOW"]),
             "avg_processing_time_ms": sum([d.processing_time_ms for d in self.frame_descriptions]) / len(self.frame_descriptions) if self.frame_descriptions else 0
@@ -267,13 +282,14 @@ class LiveSecurityAnalysisPipeline:
         print(f"Processing Rate: ~{self.fps_limit} FPS")
         print(f"Avg Frame Processing Time: {summary['avg_processing_time_ms']:.2f}ms")
         print(f"\nAlerts Generated: {summary['total_alerts']}")
-        print(f"  🔴 Critical/High: {summary['high_alerts']}")
+        print(f"  🔴 Critical: {summary['critical_alerts']}")
+        print(f"  🟠 High: {summary['high_alerts']}")
         print(f"  🟡 Medium: {summary['medium_alerts']}")
         print(f"  🟢 Low: {summary['low_alerts']}")
         print("=" * 70)
         
         # Print high-risk alerts
-        if summary['high_alerts'] > 0:
+        if summary['critical_alerts'] + summary['high_alerts'] > 0:
             print("\n⚠️  HIGH-RISK INCIDENTS:")
             for alert in self.alerts_generated:
                 if alert.severity in ["HIGH", "CRITICAL"]:
@@ -313,6 +329,7 @@ class LiveSecurityAnalysisPipeline:
                 "location": PIPELINE_CONFIG.default_location,
                 "telemetry": None,
                 "image_path": self.frame_image_paths.get(fd.frame_id),
+                "classification": "NORMAL",
                 "alerts": [],
             }
 
@@ -343,7 +360,8 @@ class LiveSecurityAnalysisPipeline:
         except Exception as e:
             print(f"⚠ Could not load telemetry from DB for export: {e}")
 
-        # Attach alerts to their parent frames
+        # Attach alerts to their parent frames and set frame severity classification
+        severity_rank = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "NORMAL": 0}
         all_alerts_list = []
         for alert in self.alerts_generated:
             alert_record = {
@@ -359,6 +377,9 @@ class LiveSecurityAnalysisPipeline:
             fid = alert.frame_id
             if fid in frame_data_lookup:
                 frame_data_lookup[fid]["alerts"].append(alert_record)
+                current_cls = frame_data_lookup[fid]["classification"]
+                if severity_rank.get(alert.severity, 0) > severity_rank.get(current_cls, 0):
+                    frame_data_lookup[fid]["classification"] = alert.severity
 
         # Sort new frames by frame_id
         new_frames = sorted(frame_data_lookup.values(), key=lambda x: x["frame_id"])
@@ -479,6 +500,18 @@ def main():
             "alerts are combined and de-duplicated. (default: False = overwrite)"
         )
     )
+    parser.add_argument(
+        "--start-time",
+        type=str,
+        default=None,
+        help="Optional ISO-8601 start timestamp for simulated shift playback (e.g. 2026-12-02T22:00:00)"
+    )
+    parser.add_argument(
+        "--step-minutes",
+        type=float,
+        default=0.0,
+        help="Minutes to advance per processed frame when --start-time is set (default: 0.0)"
+    )
     
     args = parser.parse_args()
     
@@ -487,7 +520,9 @@ def main():
         video_source=args.video,
         db_path=args.db,
         fps_limit=args.fps,
-        loop=args.loop
+        loop=args.loop,
+        start_time=args.start_time,
+        step_minutes=args.step_minutes,
     )
     
     try:

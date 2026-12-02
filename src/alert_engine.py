@@ -206,6 +206,12 @@ class AlertEngine:
         if self.embed_model is not None and util is not None and description:
             try:
                 alert_conditions = {
+                    "critical_intrusion": {
+                        "phrase": "a vehicle and people or individuals near a building or gate at night",
+                        "severity": self.config.critical_severity,
+                        "threat_score": self.config.critical_threat_score,
+                        "time_gate": lambda h: h in self.config.critical_hours and frame.get("activity_type") == "vehicle+person",
+                    },
                     "loitering_midnight": {
                         "phrase": "a person is standing or loitering near a building or gate at night",
                         "severity": self.config.loitering_severity,
@@ -226,21 +232,26 @@ class AlertEngine:
                     },
                 }
                 desc_emb = self.embed_model.encode(description, convert_to_tensor=True)
+                best_match = None
                 for alert_type, cond in alert_conditions.items():
                     if not cond["time_gate"](hour):
                         continue
                     cond_emb = self.embed_model.encode(cond["phrase"], convert_to_tensor=True)
                     similarity = float(util.cos_sim(desc_emb, cond_emb)[0][0])
-                    if similarity > 0.50:
-                        alerts.append(Alert(
-                            frame_id=frame['frame_id'],
-                            alert_type=alert_type,
-                            severity=cond["severity"],
-                            threat_score=cond["threat_score"],
-                            message=f"{alert_type.replace('_', ' ').title()} detected at {location} [similarity: {similarity:.2f}]",
-                            timestamp=timestamp,
-                            location=location,
-                        ))
+                    if similarity > 0.50 and (best_match is None or similarity > best_match[0]):
+                        best_match = (similarity, alert_type, cond)
+
+                if best_match is not None:
+                    similarity, alert_type, cond = best_match
+                    alerts.append(Alert(
+                        frame_id=frame['frame_id'],
+                        alert_type=alert_type,
+                        severity=cond["severity"],
+                        threat_score=cond["threat_score"],
+                        message=f"{alert_type.replace('_', ' ').title()} detected at {location} [similarity: {similarity:.2f}]",
+                        timestamp=timestamp,
+                        location=location,
+                    ))
             except Exception as e:
                 print(f"⚠ Embedding fallback failed: {e}")
 
@@ -334,6 +345,8 @@ class AlertEngine:
         """
         Check if a vehicle/person has been stationary too long.
         """
+        if current_frame.get("activity_type") == "empty":
+            return []
         alerts = []
         location = current_frame['location']
         timestamp = current_frame['timestamp']

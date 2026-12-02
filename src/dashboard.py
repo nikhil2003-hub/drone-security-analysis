@@ -307,20 +307,38 @@ def show_dashboard(results):
 
 
 def show_frames():
-    """Display all processed frames with thumbnails"""
+    """Display all processed frames with severity classification and thumbnails"""
     st.header("📹 Frame Index")
 
     indexer = FrameIndexer()
     frames = indexer.get_frames_for_shift_summary()
+    all_alerts = indexer.get_all_alerts(limit=1000)
     indexer.close()
 
     frame_image_paths = getattr(st.session_state, "frame_image_paths", {})
+    severity_rank = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "NORMAL": 0}
+    frame_severity = {}
+    for a in all_alerts:
+        fid = a.get("frame_id")
+        sev = a.get("severity", "LOW")
+        if severity_rank.get(sev, 0) > severity_rank.get(frame_severity.get(fid, "NORMAL"), 0):
+            frame_severity[fid] = sev
 
     if frames:
+        selected_classes = st.multiselect(
+            "Filter by Classification",
+            ["CRITICAL", "HIGH", "MEDIUM", "LOW", "NORMAL"],
+            default=["CRITICAL", "HIGH", "MEDIUM", "LOW", "NORMAL"],
+        )
+        filtered_frames = [
+            f for f in frames if frame_severity.get(f["frame_id"], "NORMAL") in selected_classes
+        ]
+
         # Summary table
         df_frames = pd.DataFrame([
             {
                 'ID': f['frame_id'],
+                'Classification': frame_severity.get(f['frame_id'], 'NORMAL'),
                 'Time': f['timestamp'],
                 'Location': f['location'],
                 'Activity': f['activity_type'],
@@ -328,29 +346,30 @@ def show_frames():
                 'Objects': ', '.join(f['objects']),
                 'Has Image': '✅' if frame_image_paths.get(f['frame_id']) else '—',
             }
-            for f in frames
+            for f in filtered_frames
         ])
         st.dataframe(df_frames, use_container_width=True, hide_index=True)
 
         # Thumbnail gallery for frames that have saved images
-        saved = [(f, frame_image_paths[f['frame_id']]) for f in frames if frame_image_paths.get(f['frame_id'])]
+        saved = [(f, frame_image_paths[f['frame_id']]) for f in filtered_frames if frame_image_paths.get(f['frame_id'])]
         if saved:
             st.markdown("---")
             st.subheader(f"📸 Saved Frame Images ({len(saved)} frames)")
             cols = st.columns(3)
             for idx, (frame, img_path) in enumerate(saved):
                 from pathlib import Path as _Path
+                cls = frame_severity.get(frame['frame_id'], 'NORMAL')
                 with cols[idx % 3]:
                     if _Path(img_path).exists():
                         st.image(
                             img_path,
-                            caption=f"#{frame['frame_id']} · {frame['timestamp'][:19]}\n{frame['location']} · {frame['activity_type']}",
+                            caption=f"#{frame['frame_id']} [{cls}] · {frame['timestamp'][:19]}\n{frame['location']} · {frame['activity_type']}",
                             use_container_width=True
                         )
                     else:
                         st.caption(f"Frame #{frame['frame_id']}: image missing")
         else:
-            st.info("No frame images were saved during this pipeline run (only alert frames and sampled frames are saved).")
+            st.info("No frame images were saved for the selected classification filter.")
     else:
         st.info("No frames indexed yet")
 

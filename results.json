@@ -5,74 +5,337 @@
     "completed": true,
     "vlm_available": true,
     "vlm_model": "qwen2-vl",
-    "frames_processed": 3,
-    "total_alerts": 0,
-    "high_alerts": 0,
-    "medium_alerts": 0,
-    "low_alerts": 0,
-    "avg_processing_time_ms": 71366.24966666666
+    "frames_processed": 8,
+    "total_alerts": 8,
+    "critical_alerts": 1,
+    "high_alerts": 1,
+    "medium_alerts": 4,
+    "low_alerts": 2,
+    "avg_processing_time_ms": 96382.391625
   },
   "frames": [
     {
       "frame_id": 1,
-      "timestamp": "2026-12-02T11:04:34.537098",
-      "description": "A road with white dashed lines running horizontally across its center.",
+      "timestamp": "2026-12-02T22:30:00",
+      "description": "A road stretches horizontally across the frame with white dashed lines marking its boundaries.",
       "objects": [
         "road"
       ],
       "activity_type": "empty",
       "confidence": 0.85,
-      "processing_time_ms": 67796.71,
+      "processing_time_ms": 66942.42,
       "location": "Drone-Aerial",
       "telemetry": {
         "source": "sample_data\\demo_drone_feed.mp4",
-        "total_frames": 60,
+        "total_frames": 160,
         "source_frame_pos": 20,
         "frames_per_step": 20
       },
       "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000001_sample.jpg",
+      "classification": "NORMAL",
       "alerts": []
     },
     {
       "frame_id": 2,
-      "timestamp": "2026-12-02T11:04:34.556486",
-      "description": "A blue truck is driving down an empty road.",
+      "timestamp": "2026-12-02T23:15:00",
+      "description": "A blue vehicle is driving down an empty road at night.",
       "objects": [
-        "scene"
+        "vehicle",
+        "road"
       ],
       "activity_type": "vehicle",
       "confidence": 0.85,
-      "processing_time_ms": 67197.79,
+      "processing_time_ms": 68937.58,
       "location": "Drone-Aerial",
       "telemetry": {
         "source": "sample_data\\demo_drone_feed.mp4",
-        "total_frames": 60,
+        "total_frames": 160,
         "source_frame_pos": 40,
         "frames_per_step": 20
       },
-      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000002_sample.jpg",
-      "alerts": []
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000002_alert.jpg",
+      "classification": "LOW",
+      "alerts": [
+        {
+          "alert_type": "night_vehicle",
+          "severity": "LOW",
+          "threat_score": 3,
+          "timestamp": "2026-12-02T23:15:00",
+          "location": "Drone-Aerial",
+          "message": "Night Vehicle detected at Drone-Aerial [similarity: 0.53]",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000002_alert.jpg"
+        }
+      ]
     },
     {
       "frame_id": 3,
-      "timestamp": "2026-12-02T11:04:34.574008",
-      "description": "A blue vehicle is driving down an empty road with white dashed lines, while a person in red stands near the edge.",
+      "timestamp": "2026-12-03T00:00:00",
+      "description": "A blue van is driving down an empty road near a building.",
       "objects": [
-        "person"
+        "vehicle"
       ],
       "activity_type": "vehicle",
       "confidence": 0.85,
-      "processing_time_ms": 79104.25,
+      "processing_time_ms": 136949.56,
       "location": "Drone-Aerial",
       "telemetry": {
         "source": "sample_data\\demo_drone_feed.mp4",
-        "total_frames": 60,
+        "total_frames": 160,
         "source_frame_pos": 60,
         "frames_per_step": 20
       },
-      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000003_sample.jpg",
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000003_alert.jpg",
+      "classification": "MEDIUM",
+      "alerts": [
+        {
+          "alert_type": "repeat_visit",
+          "severity": "MEDIUM",
+          "threat_score": 5,
+          "timestamp": "2026-12-03T00:00:00",
+          "location": "Drone-Aerial",
+          "message": "Repeat visit: vehicle entered at 2026-12-02T23:15:00 and 2026-12-03T00:00:00",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000003_alert.jpg"
+        }
+      ]
+    },
+    {
+      "frame_id": 4,
+      "timestamp": "2026-12-03T00:45:00",
+      "description": "A person in an orange shirt is standing outside a building with blue windows.",
+      "objects": [
+        "person"
+      ],
+      "activity_type": "person",
+      "confidence": 0.85,
+      "processing_time_ms": 173201.05,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 160,
+        "source_frame_pos": 80,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000004_alert.jpg",
+      "classification": "HIGH",
+      "alerts": [
+        {
+          "alert_type": "loitering_midnight",
+          "severity": "HIGH",
+          "threat_score": 8,
+          "timestamp": "2026-12-03T00:45:00",
+          "location": "Drone-Aerial",
+          "message": "Loitering Midnight detected at Drone-Aerial [similarity: 0.55]",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000004_alert.jpg"
+        }
+      ]
+    },
+    {
+      "frame_id": 5,
+      "timestamp": "2026-12-03T01:30:00",
+      "description": "A blue vehicle is moving along a road near a building with two windows.",
+      "objects": [
+        "vehicle",
+        "building",
+        "road"
+      ],
+      "activity_type": "vehicle",
+      "confidence": 0.85,
+      "processing_time_ms": 86246.91,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 160,
+        "source_frame_pos": 100,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000005_alert.jpg",
+      "classification": "MEDIUM",
+      "alerts": [
+        {
+          "alert_type": "night_vehicle",
+          "severity": "LOW",
+          "threat_score": 3,
+          "timestamp": "2026-12-03T01:30:00",
+          "location": "Drone-Aerial",
+          "message": "Night Vehicle detected at Drone-Aerial [similarity: 0.54]",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000005_alert.jpg"
+        },
+        {
+          "alert_type": "repeat_visit",
+          "severity": "MEDIUM",
+          "threat_score": 5,
+          "timestamp": "2026-12-03T01:30:00",
+          "location": "Drone-Aerial",
+          "message": "Repeat visit: vehicle entered at 2026-12-02T23:15:00 and 2026-12-03T01:30:00",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000005_alert.jpg"
+        }
+      ]
+    },
+    {
+      "frame_id": 6,
+      "timestamp": "2026-12-03T02:15:00",
+      "description": "A vehicle is parked near a building with two individuals standing nearby.",
+      "objects": [
+        "vehicle",
+        "person"
+      ],
+      "activity_type": "vehicle+person",
+      "confidence": 0.85,
+      "processing_time_ms": 73808.96,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 160,
+        "source_frame_pos": 120,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000006_alert.jpg",
+      "classification": "CRITICAL",
+      "alerts": [
+        {
+          "alert_type": "critical_intrusion",
+          "severity": "CRITICAL",
+          "threat_score": 10,
+          "timestamp": "2026-12-03T02:15:00",
+          "location": "Drone-Aerial",
+          "message": "Critical Intrusion detected at Drone-Aerial [similarity: 0.59]",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000006_alert.jpg"
+        },
+        {
+          "alert_type": "repeat_visit",
+          "severity": "MEDIUM",
+          "threat_score": 5,
+          "timestamp": "2026-12-03T02:15:00",
+          "location": "Drone-Aerial",
+          "message": "Repeat visit: vehicle entered at 2026-12-02T23:15:00 and 2026-12-03T02:15:00",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000006_alert.jpg"
+        },
+        {
+          "alert_type": "repeat_visit",
+          "severity": "MEDIUM",
+          "threat_score": 5,
+          "timestamp": "2026-12-03T02:15:00",
+          "location": "Drone-Aerial",
+          "message": "Repeat visit: person entered at 2026-12-03T00:45:00 and 2026-12-03T02:15:00",
+          "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000006_alert.jpg"
+        }
+      ]
+    },
+    {
+      "frame_id": 7,
+      "timestamp": "2026-12-03T03:00:00",
+      "description": "A person in red is lifting weights near a building.",
+      "objects": [
+        "building"
+      ],
+      "activity_type": "person",
+      "confidence": 0.85,
+      "processing_time_ms": 67610.05,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 160,
+        "source_frame_pos": 140,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000007_sample.jpg",
+      "classification": "NORMAL",
+      "alerts": []
+    },
+    {
+      "frame_id": 8,
+      "timestamp": "2026-12-03T03:45:00",
+      "description": "A road stretches horizontally across the frame, bordered by green grass at its edges.",
+      "objects": [
+        "road"
+      ],
+      "activity_type": "empty",
+      "confidence": 0.85,
+      "processing_time_ms": 97362.6,
+      "location": "Drone-Aerial",
+      "telemetry": {
+        "source": "sample_data\\demo_drone_feed.mp4",
+        "total_frames": 160,
+        "source_frame_pos": 160,
+        "frames_per_step": 20
+      },
+      "image_path": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000008_sample.jpg",
+      "classification": "NORMAL",
       "alerts": []
     }
   ],
-  "all_alerts": []
+  "all_alerts": [
+    {
+      "alert_type": "night_vehicle",
+      "severity": "LOW",
+      "threat_score": 3,
+      "timestamp": "2026-12-02T23:15:00",
+      "location": "Drone-Aerial",
+      "message": "Night Vehicle detected at Drone-Aerial [similarity: 0.53]",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000002_alert.jpg"
+    },
+    {
+      "alert_type": "repeat_visit",
+      "severity": "MEDIUM",
+      "threat_score": 5,
+      "timestamp": "2026-12-03T00:00:00",
+      "location": "Drone-Aerial",
+      "message": "Repeat visit: vehicle entered at 2026-12-02T23:15:00 and 2026-12-03T00:00:00",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000003_alert.jpg"
+    },
+    {
+      "alert_type": "loitering_midnight",
+      "severity": "HIGH",
+      "threat_score": 8,
+      "timestamp": "2026-12-03T00:45:00",
+      "location": "Drone-Aerial",
+      "message": "Loitering Midnight detected at Drone-Aerial [similarity: 0.55]",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000004_alert.jpg"
+    },
+    {
+      "alert_type": "night_vehicle",
+      "severity": "LOW",
+      "threat_score": 3,
+      "timestamp": "2026-12-03T01:30:00",
+      "location": "Drone-Aerial",
+      "message": "Night Vehicle detected at Drone-Aerial [similarity: 0.54]",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000005_alert.jpg"
+    },
+    {
+      "alert_type": "repeat_visit",
+      "severity": "MEDIUM",
+      "threat_score": 5,
+      "timestamp": "2026-12-03T01:30:00",
+      "location": "Drone-Aerial",
+      "message": "Repeat visit: vehicle entered at 2026-12-02T23:15:00 and 2026-12-03T01:30:00",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000005_alert.jpg"
+    },
+    {
+      "alert_type": "critical_intrusion",
+      "severity": "CRITICAL",
+      "threat_score": 10,
+      "timestamp": "2026-12-03T02:15:00",
+      "location": "Drone-Aerial",
+      "message": "Critical Intrusion detected at Drone-Aerial [similarity: 0.59]",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000006_alert.jpg"
+    },
+    {
+      "alert_type": "repeat_visit",
+      "severity": "MEDIUM",
+      "threat_score": 5,
+      "timestamp": "2026-12-03T02:15:00",
+      "location": "Drone-Aerial",
+      "message": "Repeat visit: vehicle entered at 2026-12-02T23:15:00 and 2026-12-03T02:15:00",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000006_alert.jpg"
+    },
+    {
+      "alert_type": "repeat_visit",
+      "severity": "MEDIUM",
+      "threat_score": 5,
+      "timestamp": "2026-12-03T02:15:00",
+      "location": "Drone-Aerial",
+      "message": "Repeat visit: person entered at 2026-12-03T00:45:00 and 2026-12-03T02:15:00",
+      "frame_image": "C:\\Users\\dbnai\\Downloads\\Drone-Security-Analyst-Agent-master\\Drone-Security-Analyst-Agent-master\\data\\frames\\frame_000006_alert.jpg"
+    }
+  ]
 }

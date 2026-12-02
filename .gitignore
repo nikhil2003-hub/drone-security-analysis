@@ -59,7 +59,6 @@ scratch/
 data/frames.db
 data/frames_live.db
 data/chroma_db/
-data/frames/
 data/embeddings/
 
 # Reports (keep directory structure)

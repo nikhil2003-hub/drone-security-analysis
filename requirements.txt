@@ -4,8 +4,8 @@ torchvision>=0.16.0
 transformers>=4.45.0
 qwen-vl-utils>=0.0.8
 
-# Computer Vision
-opencv-python>=4.8.0
+# Computer Vision (headless build: no libGL needed on servers)
+opencv-python-headless>=4.8.0
 pillow>=10.0.0
 
 # Vector Search & Embeddings

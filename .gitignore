@@ -53,6 +53,7 @@ logs/
 *.tmp
 tmp/
 scratch/
+~$*
 
 # Data (keep directory structure, ignore large/generated files)
 data/frames.db
